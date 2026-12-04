@@ -1,0 +1,7 @@
+{
+  "protocol": "nsdeploy-agent-mcp/v1",
+  "network": "naviguide_partner",
+  "front_man": "naviguide_voyage_assistant",
+  "available": false,
+  "reason": "No public MCP facade; the network runs in the browser and reads this site's API."
+}

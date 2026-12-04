@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check server tests scripts
+      - run: ruff format --check server tests scripts
+      - run: pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Agent files load with CORS
+        run: |
+          uvicorn server.app:app --port 8811 &
+          sleep 4
+          for path in agent-manifest.json naviguide_partner.network.json links.json bridge/action-bridge.html; do
+            curl -fsS -o /dev/null -D - -H "Origin: https://example.org" "http://localhost:8811/$path" | grep -i "access-control-allow-origin: \*"
+          done

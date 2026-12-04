@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "naviguide_partner",
+      "front_man": "naviguide_voyage_assistant",
+      "aliases": [
+        "naviguide_partner",
+        "naviguide_voyage_assistant"
+      ],
+      "url": "naviguide_partner"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

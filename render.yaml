@@ -1,0 +1,14 @@
+# Render Blueprint. Not applied: deployment waits for the owner's go (docs/DEPLOY.md).
+services:
+  - type: web
+    name: naviguide-partner-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn server.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PARTNER_ALLOWED_ORIGINS
+        value: "*"
+      - key: PYTHON_VERSION
+        value: "3.12.8"

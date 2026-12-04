@@ -1,0 +1,80 @@
+{
+  "brand": "NAVIGUIDE partner Assistant",
+  "networks": [
+    {
+      "name": "naviguide_partner",
+      "front_man": "naviguide_voyage_assistant",
+      "hocon": "./naviguide_partner.network.json",
+      "description": "Answers questions about the Berry-Mappemonde official voyage (legs, ports, dates, distances) and finds the EEZ of a position.",
+      "tags": [
+        "agentified-website",
+        "sailing",
+        "voyage-planning"
+      ],
+      "sample_queries": [
+        "When does the Berry-Mappemonde expedition leave, and how long is the voyage?",
+        "List the legs with their dates and distances.",
+        "Which EEZ is the position 14.6 N, 61.0 W in?",
+        "Book me a berth on the leg to Martinique."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local read actions only. Other agent sites may run this network and its shared reads."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "naviguide_partner",
+    "front_man": "naviguide_voyage_assistant",
+    "available": false,
+    "reason": "No public MCP facade; the network runs in the browser and reads this site's API."
+  },
+  "theme": {
+    "primary": "#0b4f6c"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "naviguide_partner",
+        "front_man": "naviguide_voyage_assistant",
+        "aliases": [
+          "naviguide_partner",
+          "naviguide_voyage_assistant"
+        ],
+        "url": "naviguide_partner"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_voyage_summary",
+      "list_voyage_legs",
+      "get_voyage_leg",
+      "find_eez_at"
+    ]
+  }
+}
