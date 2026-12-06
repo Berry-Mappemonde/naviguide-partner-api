@@ -1,6 +1,6 @@
 # Deployment
 
-Deployed on 6 December 2026 as the Render free web service `naviguide-partner-api`
+Deployed on 6 December 2026 as the Render Starter web service `naviguide-partner-api`
 (`srv-dcar5dlg1s2s73c476ig`, Frankfurt), auto-deploying `main`:
 https://naviguide-partner-api.onrender.com. The custom domain and its DNS record (Option A,
 steps 2 and 3) are still to do in the Render dashboard and in the OVH zone of naviguide.fr.
