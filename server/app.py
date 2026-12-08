@@ -70,19 +70,40 @@ def voyage_summary() -> dict[str, Any]:
             "officialTotalNm",
             "computedRouteNm",
             "gapNm",
+            "gapNote",
+            "gapExplanationStatus",
+            "simulation2026Nm",
+            "officialLegs",
+            "crewSize",
+            "contact",
             "officialSource",
             "routerSource",
+            "landSegments",
         )
+        if key in data
     } | {
         "legCount": len(legs),
-        "firstPort": legs[0]["from"] if legs else None,
-        "lastArrival": legs[-1]["arriveIso"] if legs else None,
+        "firstPort": (
+            data["landSegments"][0]["from"]
+            if data.get("landSegments")
+            else (legs[0]["from"] if legs else None)
+        ),
+        "lastArrival": (
+            data["landSegments"][-1]["arriveIso"]
+            if data.get("landSegments")
+            else (legs[-1]["arriveIso"] if legs else None)
+        ),
     }
 
 
 @app.get("/api/voyage/legs")
 def voyage_legs() -> dict[str, Any]:
-    return {"voyageId": plan()["voyageId"], "legs": plan()["legs"]}
+    data = plan()
+    return {
+        "voyageId": data["voyageId"],
+        "landSegments": data.get("landSegments") or [],
+        "legs": data["legs"],
+    }
 
 
 @app.get("/api/voyage/legs/{index}")

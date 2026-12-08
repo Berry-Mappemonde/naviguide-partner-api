@@ -4,7 +4,8 @@ Deployed on 6 December 2026 as the Render Starter web service `naviguide-partner
 (`srv-dcar5dlg1s2s73c476ig`, Frankfurt), auto-deploying `main`:
 https://naviguide-partner-api.onrender.com. The custom domain and its DNS record (Option A,
 steps 2 and 3) are still to do in the Render dashboard and in the OVH zone of naviguide.fr.
-The data is a frozen GET-only snapshot of NAVIGUIDE (`scripts/build_snapshot.py`); NAVIGUIDE
+The data is a frozen GET-only snapshot of NAVIGUIDE (`scripts/build_snapshot.py`): legs are
+rebuilt from official marks (Halifax/Saint-Pierre, sea-day fixes, closed loop), then NAVIGUIDE
 itself is never modified.
 
 The target host is `api.naviguide.fr`. The service is one process, `uvicorn server.app:app`, that serves
