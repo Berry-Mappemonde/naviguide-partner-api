@@ -88,7 +88,11 @@ def voyage_summary() -> dict[str, Any]:
             if data.get("landSegments")
             else (legs[0]["from"] if legs else None)
         ),
-        "lastArrival": legs[-1]["arriveIso"] if legs else None,
+        "lastArrival": (
+            data["landSegments"][-1]["arriveIso"]
+            if data.get("landSegments")
+            else (legs[-1]["arriveIso"] if legs else None)
+        ),
     }
 
 

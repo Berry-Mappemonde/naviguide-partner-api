@@ -24,7 +24,9 @@ def test_voyage_loop_is_closed() -> None:
     assert land[0]["to"] == "La Rochelle"
     assert legs[0]["from"] == "La Rochelle"
     assert legs[0]["to"] == legs[1]["from"]
-    assert legs[-1]["to"].startswith("Saint-Maur")
+    assert legs[-1]["to"] == "La Rochelle"
+    assert land[1]["id"] == "leg-10"
+    assert land[1]["to"].startswith("Saint-Maur")
     assert_leg_quality(legs, land)
 
 
@@ -71,7 +73,7 @@ def test_official_totals_and_simulation_isolation() -> None:
 def test_saint_maur_la_rochelle_is_overland_outside_maritime_legs() -> None:
     body = client.get("/api/voyage/legs").json()
     land = body["landSegments"]
-    assert len(land) == 1
+    assert len(land) == 2
     segment = land[0]
     assert segment["type"] == "overland"
     assert segment["nonMaritime"] is True
@@ -90,21 +92,21 @@ def test_saint_maur_la_rochelle_is_overland_outside_maritime_legs() -> None:
 
 
 def test_return_leg_is_la_rochelle_saint_maur_without_extra_fields() -> None:
-    legs = client.get("/api/voyage/legs").json()["legs"]
-    last = legs[-1]
-    assert last["from"] == "La Rochelle"
-    assert last["to"].startswith("Saint-Maur")
-    assert last["legNm"] == 122
-    assert set(last) == {
-        "from",
-        "to",
-        "departIso",
-        "arriveIso",
-        "daysAtSea",
-        "plannedKnots",
-        "holdDays",
-        "legNm",
-        "zees",
-        "ampCount",
-        "index",
-    }
+    body = client.get("/api/voyage/legs").json()
+    closing = body["landSegments"][1]
+    assert closing["id"] == "leg-10"
+    assert closing["from"] == "La Rochelle"
+    assert closing["to"].startswith("Saint-Maur")
+    assert closing["legNm"] == 122
+    assert closing["type"] == "overland"
+    assert closing["nonMaritime"] is True
+    assert "daysAtSea" not in closing
+    assert "plannedKnots" not in closing
+    assert "byRoad" not in closing
+    assert "tB" not in closing
+    assert body["legs"][-1]["from"].startswith("Europa")
+    assert body["legs"][-1]["to"] == "La Rochelle"
+    assert all(not is_land_leg(leg["from"], leg["to"]) for leg in body["legs"])
+    summary = client.get("/api/voyage/summary").json()
+    assert summary["officialLegs"] == 10
+    assert summary["lastArrival"] == closing["arriveIso"]

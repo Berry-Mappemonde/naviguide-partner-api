@@ -33,6 +33,7 @@ from server.official_legs import (
     assert_leg_quality,
     build_land_segments,
     build_legs,
+    closing_overland,
     computed_route_nm,
     gap_explanation,
 )
@@ -72,6 +73,7 @@ def build_plan(raw_review: dict, voyage: dict) -> dict:
         item["departIso"] = shift_iso(item["departIso"])
         item["arriveIso"] = shift_iso(item["arriveIso"])
         legs.append(item)
+    land_segments.append(closing_overland(legs[-1]))
     assert_leg_quality(legs, land_segments)
     computed = computed_route_nm(legs)
     return {

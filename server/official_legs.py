@@ -221,10 +221,6 @@ def _extras_for_leg(raw_legs: list[dict], from_name: str, to_name: str) -> dict[
     return {"zees": [], "ampCount": 0}
 
 
-def _land_days() -> float:
-    return 0.2
-
-
 def build_land_segments(voyage: dict) -> list[dict]:
     """Saint-Maur → La Rochelle as the official overland segment, not a sea leg.
 
@@ -256,8 +252,32 @@ def build_land_segments(voyage: dict) -> list[dict]:
     ]
 
 
+def closing_overland(last_maritime: dict) -> dict:
+    """La Rochelle → Saint-Maur closes the loop as leg-10.
+
+    Same overland calendar as the outbound segment (4 h). It is not a sea
+    passage: no daysAtSea, no planned speed, no road mode, no tB.
+    officialLegs stays 10; this id is the closing segment, not an 11th sea leg.
+    Departure follows the hold already stored on the arrival at La Rochelle.
+    """
+    depart = parse_iso(last_maritime["arriveIso"]) + timedelta(
+        days=int(last_maritime.get("holdDays") or 0)
+    )
+    arrive = depart + timedelta(hours=LAND_CALENDAR_HOURS)
+    return {
+        "id": "leg-10",
+        "from": "La Rochelle",
+        "to": "Saint-Maur (Berry, Indre)",
+        "departIso": to_iso(depart),
+        "arriveIso": to_iso(arrive),
+        "legNm": LAND_LEG_NM,
+        "type": "overland",
+        "nonMaritime": True,
+    }
+
+
 def build_legs(voyage: dict, raw_plan_review: dict) -> list[dict]:
-    """Maritime legs, plus the return to Saint-Maur. The outbound overland segment is omitted."""
+    """Maritime legs only. The outbound and return overland segments stay outside."""
     marks = with_hub_marks(
         voyage.get("marks") or [],
         voyage.get("points") or [],
@@ -282,12 +302,6 @@ def build_legs(voyage: dict, raw_plan_review: dict) -> list[dict]:
                 continue
         pairs.append((left, right))
 
-    last = marks[-1]
-    if "La Rochelle" in (last.get("name") or "") and not any(
-        m.get("name", "").startswith("Saint-Maur") for m in marks[-1:]
-    ):
-        pairs.append((last, {"name": "Saint-Maur (Berry, Indre)", "nm": None, "holdDays": 0}))
-
     t0 = parse_iso(voyage.get("t0") or "2026-05-15T08:00:00Z")
     legs: list[dict] = []
     # Sea clock opens when the overland segment ends (NAVIGUIDE LAND_CALENDAR_HOURS).
@@ -299,8 +313,7 @@ def build_legs(voyage: dict, raw_plan_review: dict) -> list[dict]:
             continue
         hold_before = _hold_days(left) if index else 0
         depart = cursor + timedelta(days=hold_before if index else 0)
-        land = is_land_leg(left["name"], right["name"])
-        days = _land_days() if land else planned_sea_days(leg_nm)
+        days = planned_sea_days(leg_nm)
         arrive = depart + timedelta(days=days)
         extras = _extras_for_leg(raw_legs, left["name"], right["name"])
         legs.append(
@@ -379,8 +392,22 @@ def assert_leg_quality(legs: list[dict], land_segments: list[dict] | None = None
         raise ValueError("Saint-Maur → La Rochelle must stay outside maritime legs")
     if legs[0].get("from") != outbound.get("to"):
         raise ValueError("maritime legs must start where the overland segment ends")
-    if not _norm_stop(legs[-1]["to"]).startswith("saint-maur"):
-        raise ValueError("loop must end at Saint-Maur")
+    if len(segments) < 2 or segments[1].get("id") != "leg-10":
+        raise ValueError("the return must close the loop as leg-10")
+    closing = segments[1]
+    if not _norm_stop(closing.get("from", "")).startswith("la-rochelle"):
+        raise ValueError("leg-10 must leave La Rochelle")
+    if not _norm_stop(closing.get("to", "")).startswith("saint-maur"):
+        raise ValueError("leg-10 must end at Saint-Maur")
+    if closing.get("type") != "overland" or closing.get("nonMaritime") is not True:
+        raise ValueError("leg-10 must stay overland and nonMaritime")
+    for banned in ("daysAtSea", "plannedKnots", "byRoad", "tB", "holdDays"):
+        if banned in closing:
+            raise ValueError(f"leg-10 must not carry {banned}")
+    if not _norm_stop(legs[-1]["to"]).startswith("la-rochelle"):
+        raise ValueError("the last maritime leg must arrive at La Rochelle")
+    if any(is_land_leg(leg.get("from", ""), leg.get("to", "")) for leg in legs):
+        raise ValueError("Saint-Maur stays outside the maritime legs")
     air_hops = {
         ("Cayenne (Guyane)", HUB_STOP_NAME),
         (HUB_STOP_NAME, "Cayenne (Guyane)"),

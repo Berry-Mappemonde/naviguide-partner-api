@@ -16,16 +16,23 @@ def test_summary_has_official_values() -> None:
     assert body["gapExplanationStatus"] == "unverified"
     assert body["firstPort"].startswith("Saint-Maur")
     assert body["landSegments"][0]["type"] == "overland"
+    assert body["landSegments"][1]["id"] == "leg-10"
 
 
 def test_legs_start_on_official_departure_and_are_ordered() -> None:
     body = client.get("/api/voyage/legs").json()
-    land = body["landSegments"][0]
+    outbound = body["landSegments"][0]
+    closing = body["landSegments"][1]
     legs = body["legs"]
-    assert land["departIso"].startswith("2027-05-15")
-    assert land["from"].startswith("Saint-Maur")
+    assert outbound["departIso"].startswith("2027-05-15")
+    assert outbound["from"].startswith("Saint-Maur")
     assert legs[0]["from"] == "La Rochelle"
-    departs = [land["departIso"], *[leg["departIso"] for leg in legs]]
+    assert closing["id"] == "leg-10"
+    departs = [
+        outbound["departIso"],
+        *[leg["departIso"] for leg in legs],
+        closing["departIso"],
+    ]
     assert departs == sorted(departs)
 
 

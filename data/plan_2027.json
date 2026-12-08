@@ -22,6 +22,16 @@
    "legNm": 122,
    "type": "overland",
    "nonMaritime": true
+  },
+  {
+   "id": "leg-10",
+   "from": "La Rochelle",
+   "to": "Saint-Maur (Berry, Indre)",
+   "departIso": "2028-02-29T19:12:00Z",
+   "arriveIso": "2028-02-29T23:12:00Z",
+   "legNm": 122,
+   "type": "overland",
+   "nonMaritime": true
   }
  ],
  "legs": [
@@ -232,19 +242,6 @@
    "zees": [],
    "ampCount": 0,
    "index": 15
-  },
-  {
-   "from": "La Rochelle",
-   "to": "Saint-Maur (Berry, Indre)",
-   "departIso": "2028-03-03T19:12:00Z",
-   "arriveIso": "2028-03-04T00:00:00Z",
-   "daysAtSea": 0.2,
-   "plannedKnots": 8.0,
-   "holdDays": 0,
-   "legNm": 122,
-   "zees": [],
-   "ampCount": 0,
-   "index": 16
   }
  ]
 }

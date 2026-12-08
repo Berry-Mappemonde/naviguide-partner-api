@@ -13,7 +13,7 @@ Planned host: `https://api.naviguide.fr` (not deployed yet, see [docs/DEPLOY.md]
 |---|---|
 | `GET /api/health` | Status, number of legs and EEZ polygons |
 | `GET /api/voyage/summary` | Official departure (2027-05-15), official distance (38,747 nm), maritime router distance (38,624 nm), gap note (`gapExplanationStatus`: unverified), isolated 2026 simulation total (39,384 nm), `officialLegs` (=10), the Saint-Maur → La Rochelle overland segment, crew size (6) and public contact |
-| `GET /api/voyage/legs` | One overland segment (Saint-Maur → La Rochelle) plus the maritime legs La Rochelle → DROM-COM (Halifax/Saint-Pierre inserted after Cayenne) → Europa → La Rochelle → Saint-Maur |
+| `GET /api/voyage/legs` | Overland Saint-Maur → La Rochelle, then 16 maritime legs (Halifax/Saint-Pierre after Cayenne, through Europa, back to La Rochelle), then overland `leg-10` La Rochelle → Saint-Maur |
 | `GET /api/voyage/legs/{index}` | One leg |
 | `GET /api/route.geojson` | Route line and ports |
 | `GET /api/eez/at?lat=&lon=` | EEZ containing a position (Marine Regions v12), or high seas |
@@ -31,9 +31,9 @@ order, inflated Nouméa→Dzaoudzi and Europa→La Rochelle durations). This sna
 the official voyage marks using the same rules as NAVIGUIDE `plan_review` / `voyage_clock`
 (branch `fix/film-integral-parfait-v2`, read-only audit), then shifts every timestamp by +365 days
 so the departure is **15 May 2027**. The loop is closed at **Saint-Maur**. Saint-Maur → La
-Rochelle is the official overland segment (`type: overland`, `nonMaritime: true`, 4 h land
-calendar, 122 nm from the official cumNm span). It is not a maritime leg and has no sea-days
-and no road mode. Published totals: **38,747 nm** official (berrymappemonde.org, the official
+Rochelle and the return La Rochelle → Saint-Maur (`id: leg-10`) are overland segments
+(`type: overland`, `nonMaritime: true`, 4 h land calendar, 122 nm). Neither is a maritime
+leg. The return has no sea-days and no road mode. `officialLegs` stays **10**. Published totals: **38,747 nm** official (berrymappemonde.org, the official
 voyage cumNm), **38,624 nm** maritime router sum. The 123 nm gap is recorded in `gapNote`.
 The story that it is Cayenne↔Halifax air miles counted in the official total is **unverified**
 (`gapExplanationStatus`): the published definition is the cumNm, and the official voyage does
