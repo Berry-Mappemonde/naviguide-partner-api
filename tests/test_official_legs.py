@@ -2,6 +2,7 @@ from fastapi.testclient import TestClient
 
 from server.app import app
 from server.official_legs import (
+    GAP_EXPLANATION_STATUS,
     MARITIME_ROUTE_NM,
     OFFICIAL_TOTAL_NM,
     SIMULATION_2026_NM,
@@ -16,11 +17,15 @@ MAX_REASONABLE_SEA_DAYS = 100.0
 
 
 def test_voyage_loop_is_closed() -> None:
-    legs = client.get("/api/voyage/legs").json()["legs"]
-    assert legs[0]["from"].startswith("Saint-Maur")
+    body = client.get("/api/voyage/legs").json()
+    legs = body["legs"]
+    land = body["landSegments"]
+    assert land[0]["from"].startswith("Saint-Maur")
+    assert land[0]["to"] == "La Rochelle"
+    assert legs[0]["from"] == "La Rochelle"
+    assert legs[0]["to"] == legs[1]["from"]
     assert legs[-1]["to"].startswith("Saint-Maur")
-    assert legs[0]["to"] == legs[1]["from"] == "La Rochelle"
-    assert_leg_quality(legs)
+    assert_leg_quality(legs, land)
 
 
 def test_halifax_legs_follow_cayenne() -> None:
@@ -55,7 +60,33 @@ def test_official_totals_and_simulation_isolation() -> None:
     assert summary["officialLegs"] == 10
     assert summary["crewSize"] == 6
     assert summary["contact"] == "contact@berrymappemonde.org"
-    assert "39384" in summary.get("gapNote", "") or str(SIMULATION_2026_NM) in summary.get("gapNote", "")
+    assert summary["gapExplanationStatus"] == GAP_EXPLANATION_STATUS == "unverified"
+    note = summary.get("gapNote", "")
+    assert "non vérifiée" in note
+    assert "berrymappemonde.org" in note
+    assert str(SIMULATION_2026_NM) in note
+    assert "intégrés au total officiel" in note
+
+
+def test_saint_maur_la_rochelle_is_overland_outside_maritime_legs() -> None:
+    body = client.get("/api/voyage/legs").json()
+    land = body["landSegments"]
+    assert len(land) == 1
+    segment = land[0]
+    assert segment["type"] == "overland"
+    assert segment["nonMaritime"] is True
+    assert segment["legNm"] == 122
+    assert segment["departIso"] == "2027-05-15T08:00:00Z"
+    assert segment["arriveIso"] == "2027-05-15T12:00:00Z"
+    assert body["legs"][0]["departIso"] == segment["arriveIso"]
+    assert "daysAtSea" not in segment
+    assert "plannedKnots" not in segment
+    assert "byRoad" not in segment
+    assert "tB" not in segment
+    assert all(
+        not (leg["from"].startswith("Saint-Maur") and leg["to"] == "La Rochelle")
+        for leg in body["legs"]
+    )
 
 
 def test_return_leg_is_la_rochelle_saint_maur_without_extra_fields() -> None:

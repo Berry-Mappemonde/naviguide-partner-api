@@ -8,8 +8,10 @@ Corrections (WP-BI-1, Berry-Mappemonde expedition):
   `voyage_clock` rules (Halifax/Saint-Pierre side legs, Cayenne→Papeete 6,467 nm, no aberrant
   Nouméa→Dzaoudzi / Europa→La Rochelle durations);
 - closed loop Saint-Maur → La Rochelle → DROM-COM → Europa → La Rochelle → Saint-Maur;
+- Saint-Maur → La Rochelle kept as an overland segment, outside maritime legs;
 - dates shifted +365 days to the official departure 15 May 2027;
-- official 38,747 nm vs maritime 38,624 nm (gap explained); 2026 simulation 39,384 nm isolated.
+- official 38,747 nm vs maritime 38,624 nm (aerial gap story unverified);
+- 2026 simulation 39,384 nm isolated.
 
 Usage: python scripts/build_snapshot.py [--source https://naviguide.fr]
 """
@@ -23,11 +25,13 @@ from pathlib import Path
 from urllib.request import Request, urlopen
 
 from server.official_legs import (
+    GAP_EXPLANATION_STATUS,
+    LEG_FIELDS,
     OFFICIAL_LEG_COUNT,
     OFFICIAL_TOTAL_NM,
     SIMULATION_2026_NM,
-    LEG_FIELDS,
     assert_leg_quality,
+    build_land_segments,
     build_legs,
     computed_route_nm,
     gap_explanation,
@@ -55,6 +59,12 @@ def shift_iso(value: str | None) -> str | None:
 
 def build_plan(raw_review: dict, voyage: dict) -> dict:
     """Rebuild legs from official marks (NAVIGUIDE plan_review logic), then shift dates to 2027."""
+    land_segments = []
+    for segment in build_land_segments(voyage):
+        item = dict(segment)
+        item["departIso"] = shift_iso(item["departIso"])
+        item["arriveIso"] = shift_iso(item["arriveIso"])
+        land_segments.append(item)
     legs = []
     for leg in build_legs(voyage, raw_review):
         item = {key: leg.get(key) for key in LEG_FIELDS}
@@ -62,16 +72,7 @@ def build_plan(raw_review: dict, voyage: dict) -> dict:
         item["departIso"] = shift_iso(item["departIso"])
         item["arriveIso"] = shift_iso(item["arriveIso"])
         legs.append(item)
-    assert_leg_quality(
-        [
-            {
-                **leg,
-                "departIso": leg["departIso"],
-                "arriveIso": leg["arriveIso"],
-            }
-            for leg in legs
-        ]
-    )
+    assert_leg_quality(legs, land_segments)
     computed = computed_route_nm(legs)
     return {
         "voyageId": "berry-mappemonde-2027-officiel",
@@ -80,6 +81,7 @@ def build_plan(raw_review: dict, voyage: dict) -> dict:
         "computedRouteNm": computed,
         "gapNm": OFFICIAL_TOTAL_NM - computed,
         "gapNote": gap_explanation(computed),
+        "gapExplanationStatus": GAP_EXPLANATION_STATUS,
         "simulation2026Nm": SIMULATION_2026_NM,
         "officialLegs": OFFICIAL_LEG_COUNT,
         "officialSource": "https://berrymappemonde.org",
@@ -88,6 +90,7 @@ def build_plan(raw_review: dict, voyage: dict) -> dict:
         "dateShiftDays": SHIFT.days,
         "crewSize": 6,
         "contact": "contact@berrymappemonde.org",
+        "landSegments": land_segments,
         "legs": legs,
     }
 

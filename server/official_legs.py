@@ -2,6 +2,8 @@
 
 Read-only adaptation for the partner snapshot: fixes Halifax/Saint-Pierre order,
 Nouméa→Dzaoudzi and Europa→La Rochelle distances, and closes the loop at Saint-Maur.
+Saint-Maur → La Rochelle stays the overland segment already on the official route
+(type ``overland``, points ``nonMaritime``), outside the maritime legs.
 """
 
 from __future__ import annotations
@@ -20,6 +22,10 @@ SIMULATION_2026_NM = 39384
 OFFICIAL_LEG_COUNT = 10
 DEFAULT_HOLD_DAYS = 3
 LAND_LEG_NM = 122
+# Same calendar offset as NAVIGUIDE voyage_clock.LAND_CALENDAR_HOURS (not a sea passage).
+LAND_CALENDAR_HOURS = 4.0
+# The aerial-transfer account of gapNm has no source. See gap_explanation.
+GAP_EXPLANATION_STATUS = "unverified"
 MAX_SEA_DAY_RATIO = 10.0
 
 LEG_FIELDS = (
@@ -74,6 +80,11 @@ def is_land_leg(from_name: str, to_name: str) -> bool:
     return has_maur and has_rochelle
 
 
+def is_outbound_overland(from_name: str, to_name: str) -> bool:
+    """Saint-Maur → La Rochelle only. The return stays the loop-closing land leg."""
+    return is_land_leg(from_name, to_name) and _norm_stop(from_name).startswith("saint-maur")
+
+
 def is_air_leg(from_name: str, to_name: str) -> bool:
     a, b = from_name or "", to_name or ""
     if "Cayenne" in a and "Halifax" in b:
@@ -95,7 +106,12 @@ def detect_air_episodes(points: list[dict]) -> list[dict]:
         for jb in jump_idx[a + 1 :]:
             if jb in used:
                 continue
-            gap = _nm_apart(origin.get("lat"), origin.get("lon"), pts[jb].get("lat"), pts[jb].get("lon"))
+            gap = _nm_apart(
+                origin.get("lat"),
+                origin.get("lon"),
+                pts[jb].get("lat"),
+                pts[jb].get("lon"),
+            )
             if gap is None or gap > AIR_HOP_RETURN_NM:
                 continue
             episodes.append({"ja": ja, "jb": jb})
@@ -209,8 +225,39 @@ def _land_days() -> float:
     return 0.2
 
 
+def build_land_segments(voyage: dict) -> list[dict]:
+    """Saint-Maur → La Rochelle as the official overland segment, not a sea leg.
+
+    Route GeoJSON already marks this feature ``type: overland``. The official
+    voyage marks the same two points ``nonMaritime``. Duration is the NAVIGUIDE
+    land calendar (4 h), not a sea-day figure and not a road mode.
+    Distance is the published rounding of that cumNm span (122 nm).
+    """
+    t0 = parse_iso(voyage.get("t0") or "2026-05-15T08:00:00Z")
+    origin = "Saint-Maur (Berry, Indre)"
+    destination = "La Rochelle"
+    for mark in voyage.get("marks") or []:
+        name = mark.get("name") or ""
+        if _norm_stop(name).startswith("saint-maur"):
+            origin = name
+        elif _norm_stop(name).startswith("la-rochelle"):
+            destination = name
+            break
+    return [
+        {
+            "from": origin,
+            "to": destination,
+            "departIso": to_iso(t0),
+            "arriveIso": to_iso(t0 + timedelta(hours=LAND_CALENDAR_HOURS)),
+            "legNm": LAND_LEG_NM,
+            "type": "overland",
+            "nonMaritime": True,
+        }
+    ]
+
+
 def build_legs(voyage: dict, raw_plan_review: dict) -> list[dict]:
-    """Ordered maritime + land legs from official marks, with Halifax hops restored."""
+    """Maritime legs, plus the return to Saint-Maur. The outbound overland segment is omitted."""
     marks = with_hub_marks(
         voyage.get("marks") or [],
         voyage.get("points") or [],
@@ -219,8 +266,10 @@ def build_legs(voyage: dict, raw_plan_review: dict) -> list[dict]:
     raw_legs = raw_plan_review.get("legs") or []
     marks_by_name = {m["name"]: m for m in marks if m.get("name")}
     pairs: list[tuple[dict, dict]] = []
-    for left, right in zip(marks, marks[1:]):
+    for left, right in zip(marks, marks[1:], strict=False):
         if is_air_leg(left["name"], right["name"]):
+            continue
+        if is_outbound_overland(left["name"], right["name"]):
             continue
         if float(left.get("nm") or 0) == float(right.get("nm") or 0) and not is_land_leg(
             left["name"], right["name"]
@@ -241,7 +290,9 @@ def build_legs(voyage: dict, raw_plan_review: dict) -> list[dict]:
 
     t0 = parse_iso(voyage.get("t0") or "2026-05-15T08:00:00Z")
     legs: list[dict] = []
-    cursor = t0
+    # Sea clock opens when the overland segment ends (NAVIGUIDE LAND_CALENDAR_HOURS).
+    # The La Rochelle quay stay is not charged before the first sail.
+    cursor = t0 + timedelta(hours=LAND_CALENDAR_HOURS)
     for index, (left, right) in enumerate(pairs):
         leg_nm = _leg_distance_nm(left, right, marks_by_name=marks_by_name)
         if leg_nm <= 0:
@@ -273,7 +324,7 @@ def build_legs(voyage: dict, raw_plan_review: dict) -> list[dict]:
 
 
 def computed_route_nm(legs: list[dict]) -> int:
-    """Maritime router total (land legs Saint-Maur↔La Rochelle excluded; same convention as NAVIGUIDE plan-review)."""
+    """Maritime total. Saint-Maur↔La Rochelle stays out, as in NAVIGUIDE plan-review."""
     total = 0.0
     for leg in legs:
         if is_land_leg(leg.get("from", ""), leg.get("to", "")):
@@ -283,37 +334,69 @@ def computed_route_nm(legs: list[dict]) -> int:
 
 
 def gap_explanation(computed: int) -> str:
+    """State the arithmetic gap and mark the aerial-transfer story unverified.
+
+    Checked sources, none of which state that Cayenne↔Halifax air miles are inside
+    the official 38,747 nm: berrymappemonde.org (9 Nov 2026) defines that figure as
+    the official voyage cumNm; naviguide.fr/voyage/official does not add air/jump
+    points into cumNm; naviguide.fr/voyage/official/plan-review sums the maritime
+    legs from La Rochelle. No replacement cause is asserted here.
+    """
     delta = OFFICIAL_TOTAL_NM - computed
     if delta == 0:
         return "Le total des milles des jambes publiées coïncide avec le chiffre officiel."
     return (
-        f"Écart de {delta} nm : milles des transferts aériens Cayenne↔Halifax intégrés au total "
-        f"officiel ({OFFICIAL_TOTAL_NM} nm, berrymappemonde.org) mais exclus des jambes "
-        f"maritimes publiées ({computed} nm). La simulation 2026 ({SIMULATION_2026_NM} nm) reste "
-        f"isolée dans simulation2026Nm."
+        f"Écart de {delta} nm ({OFFICIAL_TOTAL_NM} − {computed}). "
+        "L'explication « milles des transferts aériens Cayenne↔Halifax intégrés au "
+        "total officiel » est non vérifiée : aucune source consultée ne l'établit. "
+        "Source du total officiel : https://berrymappemonde.org/fr/ "
+        "(chiffres vérifiés le 9 novembre 2026), cumNm du voyage officiel NAVIGUIDE. "
+        "Source du voyage : https://naviguide.fr/voyage/official "
+        "(les points air/jump n'incrémentent pas cumNm). "
+        "Source des jambes maritimes : https://naviguide.fr/voyage/official/plan-review "
+        f"(somme {MARITIME_ROUTE_NM} nm, départ La Rochelle). "
+        f"La simulation 2026 ({SIMULATION_2026_NM} nm) reste isolée dans simulation2026Nm."
     )
 
 
-def assert_leg_quality(legs: list[dict]) -> None:
+def assert_leg_quality(legs: list[dict], land_segments: list[dict] | None = None) -> None:
     if not legs:
         raise ValueError("no legs")
-    if not _norm_stop(legs[0]["from"]).startswith("saint-maur"):
-        raise ValueError("loop must start at Saint-Maur")
+    segments = list(land_segments or [])
+    if not segments:
+        raise ValueError("missing overland segment Saint-Maur → La Rochelle")
+    outbound = segments[0]
+    if not _norm_stop(outbound.get("from", "")).startswith("saint-maur"):
+        raise ValueError("overland segment must start at Saint-Maur")
+    if not _norm_stop(outbound.get("to", "")).startswith("la-rochelle"):
+        raise ValueError("overland segment must end at La Rochelle")
+    if outbound.get("type") != "overland" or outbound.get("nonMaritime") is not True:
+        raise ValueError("Saint-Maur → La Rochelle must stay overland and nonMaritime")
+    for banned in ("daysAtSea", "plannedKnots", "byRoad", "tB"):
+        if banned in outbound:
+            raise ValueError(f"overland segment must not carry {banned}")
+    if any(is_outbound_overland(leg.get("from", ""), leg.get("to", "")) for leg in legs):
+        raise ValueError("Saint-Maur → La Rochelle must stay outside maritime legs")
+    if legs[0].get("from") != outbound.get("to"):
+        raise ValueError("maritime legs must start where the overland segment ends")
     if not _norm_stop(legs[-1]["to"]).startswith("saint-maur"):
         raise ValueError("loop must end at Saint-Maur")
     air_hops = {
         ("Cayenne (Guyane)", HUB_STOP_NAME),
         (HUB_STOP_NAME, "Cayenne (Guyane)"),
     }
-    for prev, nxt in zip(legs, legs[1:]):
+    for prev, nxt in zip(legs, legs[1:], strict=False):
         if prev["to"] == nxt["from"]:
             continue
         if (prev["to"], nxt["from"]) in air_hops:
             continue
-        if prev["to"].startswith(HUB_STOP_NAME.split(" (")[0]) and nxt["from"].startswith("Cayenne"):
+        hub = HUB_STOP_NAME.split(" (")[0]
+        if prev["to"].startswith(hub) and nxt["from"].startswith("Cayenne"):
             continue
         raise ValueError(f"broken chain: {prev['to']} -> {nxt['from']}")
     for leg in legs:
+        if is_land_leg(leg.get("from", ""), leg.get("to", "")):
+            continue
         days = float(leg["daysAtSea"])
         planned = planned_sea_days(float(leg["legNm"]))
         if planned > 0 and days / planned > MAX_SEA_DAY_RATIO:
