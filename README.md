@@ -12,8 +12,8 @@ Planned host: `https://api.naviguide.fr` (not deployed yet, see [docs/DEPLOY.md]
 | Path | What |
 |---|---|
 | `GET /api/health` | Status, number of legs and EEZ polygons |
-| `GET /api/voyage/summary` | Official departure (2027-05-15), official distance (38,747 nm, berrymappemonde.org), router distance (38,624 nm) and the gap |
-| `GET /api/voyage/legs` | The 16 legs: ports, planned departure and arrival (UTC), days at sea, speed, hold days, distance, EEZs crossed |
+| `GET /api/voyage/summary` | Official departure (2027-05-15), official distance (38,747 nm), maritime router distance (38,624 nm), gap note, isolated 2026 simulation total (39,384 nm), `officialLegs` (=10), crew size (6) and public contact |
+| `GET /api/voyage/legs` | 18 legs closing the loop Saint-Maur → La Rochelle → DROM-COM (Halifax/Saint-Pierre inserted after Cayenne) → Europa → La Rochelle → Saint-Maur |
 | `GET /api/voyage/legs/{index}` | One leg |
 | `GET /api/route.geojson` | Route line and ports |
 | `GET /api/eez/at?lat=&lon=` | EEZ containing a position (Marine Regions v12), or high seas |
@@ -26,11 +26,16 @@ The agent network `naviguide_partner` shares four reads with every site through 
 
 ## Data corrections
 
-The NAVIGUIDE planning snapshot of 3 December 2026 still started on 15 May 2026. This copy
-shifts every date by +365 days so the voyage starts on the official date, **15 May 2027**. It
-publishes the official distance, **38,747 nautical miles**, as given on berrymappemonde.org,
-next to the distance the router computes for the same legs (38,624 nm) and the 123 nm gap.
-Leg distances are not rescaled. `scripts/build_snapshot.py` rebuilds the files.
+The public NAVIGUIDE `plan-review` feed still scrambled some marks (Halifax/Saint-Pierre out of
+order, inflated Nouméa→Dzaoudzi and Europa→La Rochelle durations). This snapshot rebuilds legs from
+the official voyage marks using the same rules as NAVIGUIDE `plan_review` / `voyage_clock`
+(branch `fix/film-integral-parfait-v2`, read-only audit), then shifts every timestamp by +365 days
+so the departure is **15 May 2027**. The loop is closed at **Saint-Maur**. Published totals:
+**38,747 nm** official (berrymappemonde.org), **38,624 nm** maritime router sum (123 nm gap
+explained in `gapNote`, mostly air hops Cayenne↔Halifax), **39,384 nm** 2026 simulation kept in
+`simulation2026Nm` only. Fine-grained legs include the Halifax↔Saint-Pierre side legs; film
+chapter `leg-10` (Cayenne→Papeete) is leg index 9. `officialLegs` stays **10** for the coarse
+contract consumed by voice and NaviBoat. `scripts/build_snapshot.py` rebuilds the files.
 
 ## What is not copied
 

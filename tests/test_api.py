@@ -10,12 +10,15 @@ def test_summary_has_official_values() -> None:
     body = client.get("/api/voyage/summary").json()
     assert body["officialDeparture"] == "2027-05-15"
     assert body["officialTotalNm"] == 38747
+    assert body["computedRouteNm"] == 38624
     assert body["gapNm"] == 38747 - body["computedRouteNm"]
+    assert body["officialLegs"] == 10
 
 
 def test_legs_start_on_official_departure_and_are_ordered() -> None:
     legs = client.get("/api/voyage/legs").json()["legs"]
     assert legs[0]["departIso"].startswith("2027-05-15")
+    assert legs[0]["from"].startswith("Saint-Maur")
     departs = [leg["departIso"] for leg in legs]
     assert departs == sorted(departs)
 

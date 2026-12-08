@@ -70,6 +70,11 @@ def voyage_summary() -> dict[str, Any]:
             "officialTotalNm",
             "computedRouteNm",
             "gapNm",
+            "gapNote",
+            "simulation2026Nm",
+            "officialLegs",
+            "crewSize",
+            "contact",
             "officialSource",
             "routerSource",
         )
