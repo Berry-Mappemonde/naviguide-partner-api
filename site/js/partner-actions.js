@@ -21,7 +21,7 @@ export class PartnerActions {
       },
       {
         name: "list_voyage_legs",
-        description: "Read every leg of the official voyage, in order, with its index, from and to ports, planned departure and arrival (UTC), days at sea, planned speed in knots, hold days in port, leg distance in nautical miles, EEZs crossed and the number of marine protected areas near the route. Call it before answering about legs, ports, dates or distances.",
+        description: "Read the official voyage in order: landSegments[0] (Saint-Maur to La Rochelle, overland), then maritime legs, then landSegments[1] id leg-10 (La Rochelle to Saint-Maur, overland, not a sea leg). Maritime legs carry index, from and to, planned departure and arrival (UTC), days at sea, planned speed in knots, hold days, distance in nautical miles, EEZs crossed and marine protected areas near the route. Call it before answering about legs, ports, dates or distances.",
         effect: "read",
         inputSchema: { type: "object", properties: {}, additionalProperties: false },
         execute: () => PartnerApi.get("api/voyage/legs"),
