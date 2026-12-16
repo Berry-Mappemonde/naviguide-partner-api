@@ -5,7 +5,7 @@ built for [NaviBoat](https://github.com/Berry-Mappemonde/NaviBoat) and the Open 
 Challenge. It is a frozen, adapted copy of the public data of [NAVIGUIDE](https://naviguide.fr):
 it does not call NAVIGUIDE at run time and does not write anywhere.
 
-Planned host: `https://api.naviguide.fr` (not deployed yet, see [docs/DEPLOY.md](docs/DEPLOY.md)).
+Deployed on Render Starter as `naviguide-partner-api` since 6 December 2026. The target host is `api.naviguide.fr`; see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## What it serves
 
